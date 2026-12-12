@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sanjeet.eyestock">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/app_logo"
+        android:label="EyeStock"
+        android:roundIcon="@drawable/app_logo"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".StockInActivity" android:screenOrientation="portrait" />
+        <activity android:name=".StockOutActivity" android:screenOrientation="portrait" />
+        <activity android:name=".StoreActivity" android:screenOrientation="portrait" />
+        <activity android:name=".SearchActivity" android:screenOrientation="portrait" />
+        <activity android:name=".ScannerActivity" android:screenOrientation="portrait" />
+        <activity android:name=".ManageStaffActivity" android:screenOrientation="portrait" />
+        <activity android:name=".DeleteAppActivity" android:screenOrientation="portrait" />
+    </application>
+
+</manifest>
