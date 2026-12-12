@@ -47,7 +47,9 @@ public class StockOutActivity extends AppCompatActivity {
         Button btnSaveOut = findViewById(R.id.btnSaveStockOut);
 
         List<String> items = db.getAllBulkItemNames();
-        spinnerOutBulkItem.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, items));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.spinner_item_dark, items);
+        adapter.setDropDownViewResource(R.layout.spinner_dropdown_dark);
+        spinnerOutBulkItem.setAdapter(adapter);
 
         btnScanOut.setOnClickListener(v -> {
             Intent intent = new Intent(this, ScannerActivity.class);
@@ -72,25 +74,25 @@ public class StockOutActivity extends AppCompatActivity {
             String cAddr = etCustAddress.getText().toString().trim();
 
             if (cName.isEmpty()) {
-                Toast.makeText(this, "Customer ka naam dalein", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Client name is required.", Toast.LENGTH_SHORT).show();
                 return;
             }
             if (outSerials.isEmpty() && outBulks.isEmpty()) {
-                Toast.makeText(this, "Koi product scan ya add karein", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Scan or add items to dispatch.", Toast.LENGTH_SHORT).show();
                 return;
             }
 
             StringBuilder slip = new StringBuilder();
             slip.append("*EyeStock Dispatch Slip*\n")
-                .append("From: ").append(DatabaseHelper.OWNER_NAME)
+                .append("Issued By: ").append(DatabaseHelper.OWNER_NAME)
                 .append(" (").append(DatabaseHelper.OWNER_MOBILE).append(")\n")
-                .append("Out By: ").append(activeUser).append("\n")
-                .append("Date: ").append(DatabaseHelper.getCurrentDate()).append("\n")
-                .append("-------------------------\n")
-                .append("Customer: ").append(cName).append("\n")
-                .append("Mobile: ").append(cMob).append("\n")
-                .append("Address: ").append(cAddr).append("\n")
-                .append("-------------------------\n");
+                .append("Operator: ").append(activeUser).append("\n")
+                .append("Timestamp: ").append(DatabaseHelper.getCurrentDate()).append("\n")
+                .append("----------------------------------------\n")
+                .append("Client: ").append(cName).append("\n")
+                .append("Contact: ").append(cMob).append("\n")
+                .append("Site: ").append(cAddr).append("\n")
+                .append("----------------------------------------\n");
 
             for (String entry : outSerials) {
                 String[] parts = entry.split("\\|\\|");
@@ -100,15 +102,15 @@ public class StockOutActivity extends AppCompatActivity {
             for (String b : outBulks) {
                 String[] parts = b.split("\\|\\|");
                 db.addBulkEntry(parts[0], "OUT", Integer.parseInt(parts[1]), cName, cMob, cAddr, activeUser);
-                slip.append("• ").append(parts[0]).append(" x ").append(parts[1]).append(" Pcs\n");
+                slip.append("• ").append(parts[0]).append(" × ").append(parts[1]).append(" units\n");
             }
 
-            Toast.makeText(this, "Stock Out Save Ho Gaya!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Dispatch entry completed.", Toast.LENGTH_SHORT).show();
 
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType("text/plain");
             shareIntent.putExtra(Intent.EXTRA_TEXT, slip.toString());
-            startActivity(Intent.createChooser(shareIntent, "Customer Slip Share Karein"));
+            startActivity(Intent.createChooser(shareIntent, "Share Dispatch Slip"));
             finish();
         });
     }
@@ -126,14 +128,14 @@ public class StockOutActivity extends AppCompatActivity {
     }
 
     private void refreshSummary() {
-        StringBuilder sb = new StringBuilder("Customer Items:\n");
+        StringBuilder sb = new StringBuilder("Dispatch Manifest\n");
         for (String s : outSerials) {
             String[] p = s.split("\\|\\|");
-            sb.append("• [Scan] ").append(p[1]).append(" (S/N: ").append(p[0]).append(")\n");
+            sb.append("• [Serialized] ").append(p[1]).append(" — ").append(p[0]).append("\n");
         }
         for (String b : outBulks) {
             String[] p = b.split("\\|\\|");
-            sb.append("• [Accessory] ").append(p[0]).append(" x ").append(p[1]).append(" Pcs\n");
+            sb.append("• [Accessory] ").append(p[0]).append(" × ").append(p[1]).append(" units\n");
         }
         tvOutSummary.setText(sb.toString());
     }
