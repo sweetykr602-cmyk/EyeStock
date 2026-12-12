@@ -26,7 +26,8 @@
             android:background="@color/text_white"
             android:hint="Customer Ka Naam *"
             android:padding="10dp"
-            android:textColor="#000000" />
+            android:textColor="#0F172A"
+            android:textColorHint="#64748B" />
 
         <EditText
             android:id="@+id/etCustMobile"
@@ -37,7 +38,8 @@
             android:hint="Mobile Number"
             android:inputType="phone"
             android:padding="10dp"
-            android:textColor="#000000" />
+            android:textColor="#0F172A"
+            android:textColorHint="#64748B" />
 
         <EditText
             android:id="@+id/etCustAddress"
@@ -47,7 +49,8 @@
             android:background="@color/text_white"
             android:hint="Site / Customer Address"
             android:padding="10dp"
-            android:textColor="#000000" />
+            android:textColor="#0F172A"
+            android:textColorHint="#64748B" />
 
         <Button
             android:id="@+id/btnStartOutScan"
@@ -70,7 +73,8 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1.5"
-                android:background="@color/text_white" />
+                android:background="@color/text_white"
+                android:popupBackground="@color/text_white" />
 
             <EditText
                 android:id="@+id/etOutBulkQty"
@@ -82,7 +86,8 @@
                 android:hint="Qty"
                 android:inputType="number"
                 android:padding="8dp"
-                android:textColor="#000000" />
+                android:textColor="#0F172A"
+                android:textColorHint="#64748B" />
 
             <Button
                 android:id="@+id/btnAddOutBulk"
