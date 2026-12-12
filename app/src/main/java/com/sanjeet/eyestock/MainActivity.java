@@ -48,7 +48,7 @@ public class MainActivity extends AppCompatActivity {
         tvActiveUser = findViewById(R.id.tvActiveUser);
         TextView tvOwnerFooter = findViewById(R.id.tvOwnerFooter);
 
-        tvOwnerFooter.setText("Owner: " + DatabaseHelper.OWNER_NAME + " | Mob: " + DatabaseHelper.OWNER_MOBILE);
+        tvOwnerFooter.setText("Enterprise Admin: " + DatabaseHelper.OWNER_NAME + "  •  " + DatabaseHelper.OWNER_MOBILE);
 
         btnStockIn.setOnClickListener(v -> startActivity(new Intent(this, StockInActivity.class)));
         btnStockOut.setOnClickListener(v -> startActivity(new Intent(this, StockOutActivity.class)));
@@ -80,7 +80,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         String role = db.getStaffRole(activeUser);
-        tvActiveUser.setText("Active: " + activeUser + " (" + role + ")");
+        tvActiveUser.setText(activeUser + "  •  " + role);
 
         if ("OWNER".equals(role) || "MANAGER".equals(role)) {
             btnManageStaff.setVisibility(View.VISIBLE);
@@ -94,7 +94,7 @@ public class MainActivity extends AppCompatActivity {
         String[] arr = users.toArray(new String[0]);
 
         new AlertDialog.Builder(this)
-                .setTitle("User / Staff Select Karein")
+                .setTitle("Select Operator Account")
                 .setItems(arr, (dialog, which) -> {
                     String selected = arr[which];
                     String st = db.getStaffStatus(selected);
@@ -105,20 +105,20 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     final EditText pinInput = new EditText(this);
-                    pinInput.setHint("PIN dalein (default: 1234)");
+                    pinInput.setHint("Enter PIN (default: 1234)");
                     pinInput.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
 
                     new AlertDialog.Builder(this)
-                            .setTitle("Login: " + selected)
+                            .setTitle("Authenticate: " + selected)
                             .setView(pinInput)
-                            .setPositiveButton("Login", (d, w) -> {
+                            .setPositiveButton("Sign In", (d, w) -> {
                                 String pin = pinInput.getText().toString().trim();
                                 if (db.verifyStaffPin(selected, pin)) {
                                     prefs.edit().putString("active_user", selected).apply();
-                                    Toast.makeText(this, "Switched to " + selected, Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(this, "Signed in as " + selected, Toast.LENGTH_SHORT).show();
                                     checkUserStatusAndRefresh();
                                 } else {
-                                    Toast.makeText(this, "Galat PIN!", Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(this, "Invalid PIN.", Toast.LENGTH_SHORT).show();
                                 }
                             })
                             .setNegativeButton("Cancel", null)
