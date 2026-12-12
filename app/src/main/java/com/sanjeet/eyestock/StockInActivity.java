@@ -53,7 +53,7 @@ public class StockInActivity extends AppCompatActivity {
 
         btnStartScan.setOnClickListener(v -> {
             if (spinnerShop.getSelectedItem() == null) {
-                Toast.makeText(this, "Pehle Shop ka naam add/select karein", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Select or add a supplier shop first.", Toast.LENGTH_SHORT).show();
                 return;
             }
             Intent intent = new Intent(this, ScannerActivity.class);
@@ -64,7 +64,7 @@ public class StockInActivity extends AppCompatActivity {
         btnAddBulk.setOnClickListener(v -> {
             String qtyStr = etBulkQty.getText().toString().trim();
             if (qtyStr.isEmpty()) {
-                Toast.makeText(this, "Quantity dalein", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Enter quantity.", Toast.LENGTH_SHORT).show();
                 return;
             }
             int qty = Integer.parseInt(qtyStr);
@@ -82,11 +82,11 @@ public class StockInActivity extends AppCompatActivity {
 
         btnSaveAll.setOnClickListener(v -> {
             if (spinnerShop.getSelectedItem() == null) {
-                Toast.makeText(this, "Shop select karein", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Select a supplier shop.", Toast.LENGTH_SHORT).show();
                 return;
             }
             if (pendingSerials.isEmpty() && pendingBulks.isEmpty()) {
-                Toast.makeText(this, "Koi product scan ya add nahi kiya gaya", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Scan or add items before saving.", Toast.LENGTH_SHORT).show();
                 return;
             }
             String shop = spinnerShop.getSelectedItem().toString();
@@ -98,24 +98,30 @@ public class StockInActivity extends AppCompatActivity {
                 String[] parts = b.split("\\|\\|");
                 db.addBulkEntry(parts[0], "IN", Integer.parseInt(parts[1]), shop, "", "", activeUser);
             }
-            Toast.makeText(this, "Stock In successfully save ho gaya!", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Inventory receipt saved.", Toast.LENGTH_LONG).show();
             finish();
         });
     }
 
+    private ArrayAdapter<String> createDarkSpinnerAdapter(List<String> items) {
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.spinner_item_dark, items);
+        adapter.setDropDownViewResource(R.layout.spinner_dropdown_dark);
+        return adapter;
+    }
+
     private void showAddNewBulkItemDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Naya Non-Barcode Item Add Karein");
+        builder.setTitle("Add Accessory SKU");
         final EditText input = new EditText(this);
-        input.setHint("Jaise: 4CH SMPS, Cat6 Roll");
+        input.setHint("e.g. 4CH SMPS, Cat6 Roll");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         builder.setView(input);
-        builder.setPositiveButton("Save Item", (d, w) -> {
+        builder.setPositiveButton("Save", (d, w) -> {
             String name = input.getText().toString().trim();
             if (!name.isEmpty()) {
                 db.addBulkCatalogItem(name);
                 loadBulkItems();
-                Toast.makeText(this, name + " list mein add ho gaya", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, name + " added to catalog.", Toast.LENGTH_SHORT).show();
             }
         });
         builder.setNegativeButton("Cancel", null);
@@ -124,19 +130,19 @@ public class StockInActivity extends AppCompatActivity {
 
     private void loadShops() {
         List<String> shops = db.getAllShops();
-        spinnerShop.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, shops));
+        spinnerShop.setAdapter(createDarkSpinnerAdapter(shops));
     }
 
     private void loadBulkItems() {
         List<String> items = db.getAllBulkItemNames();
-        spinnerBulkItem.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, items));
+        spinnerBulkItem.setAdapter(createDarkSpinnerAdapter(items));
     }
 
     private void showAddShopDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Nayi Shop Add Karein");
+        builder.setTitle("Register Supplier / Shop");
         final EditText input = new EditText(this);
-        input.setHint("Shop ka naam likhein");
+        input.setHint("Enter shop or vendor name");
         builder.setView(input);
         builder.setPositiveButton("Add", (d, w) -> {
             String name = input.getText().toString().trim();
@@ -162,15 +168,16 @@ public class StockInActivity extends AppCompatActivity {
     }
 
     private void refreshSummary() {
-        StringBuilder sb = new StringBuilder("Ready to Save:\n");
+        StringBuilder sb = new StringBuilder("Pending Receipt Queue\n");
         for (String s : pendingSerials) {
             String[] p = s.split("\\|\\|");
-            sb.append("• [Scan] ").append(p[1]).append(" (S/N: ").append(p[0]).append(")\n");
+            sb.append("• [Serialized] ").append(p[1]).append(" — ").append(p[0]).append("\n");
         }
         for (String b : pendingBulks) {
             String[] p = b.split("\\|\\|");
-            sb.append("• [Accessory] ").append(p[0]).append(" x ").append(p[1]).append(" Pcs\n");
+            sb.append("• [Accessory] ").append(p[0]).append(" × ").append(p[1]).append(" units\n");
         }
         tvInSummary.setText(sb.toString());
     }
 }
+
