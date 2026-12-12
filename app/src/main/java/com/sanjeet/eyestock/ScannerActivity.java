@@ -75,7 +75,7 @@ public class ScannerActivity extends AppCompatActivity {
     private void handleScannedCode(String serial) {
         if ("IN".equals(mode)) {
             if (db.serialExists(serial)) {
-                Toast.makeText(this, "Duplicate! Ye serial pehle se stock mein hai: " + serial, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Duplicate serial already in inventory: " + serial, Toast.LENGTH_SHORT).show();
                 sessionScanned.add(serial);
                 return;
             }
@@ -93,10 +93,10 @@ public class ScannerActivity extends AppCompatActivity {
         } else {
             String statusOrModel = db.getSerialStatusForOut(serial);
             if ("NOT_FOUND".equals(statusOrModel)) {
-                Toast.makeText(this, "Ye serial stock mein nahi mila: " + serial, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Serial not found in stock: " + serial, Toast.LENGTH_SHORT).show();
                 sessionScanned.add(serial);
             } else if ("ALREADY_OUT".equals(statusOrModel)) {
-                Toast.makeText(this, "Ye product pehle hi Out ho chuka hai!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Serial already dispatched.", Toast.LENGTH_SHORT).show();
                 sessionScanned.add(serial);
             } else {
                 toneGen.startTone(ToneGenerator.TONE_PROP_BEEP, 150);
@@ -109,18 +109,18 @@ public class ScannerActivity extends AppCompatActivity {
 
     private void askNewModelForPrefix(String serial) {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Naya Model Pehchana Gaya");
-        builder.setMessage("Serial: " + serial + "\nIs box ka Product/Model naam likhein (agli baar se ye apne aap detect ho jayega):");
+        builder.setTitle("New Serial Prefix Detected");
+        builder.setMessage("Serial: " + serial + "\nEnter equipment model name for automatic future detection:");
 
         final EditText input = new EditText(this);
-        input.setHint("Jaise: Hikvision 2MP Dome Camera");
+        input.setHint("e.g. Hikvision 2MP Dome Camera");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         builder.setView(input);
         builder.setCancelable(false);
 
         builder.setPositiveButton("Save & Continue", (dialog, which) -> {
             String model = input.getText().toString().trim();
-            if (model.isEmpty()) model = "CCTV Product";
+            if (model.isEmpty()) model = "CCTV Hardware";
             db.savePrefixModel(serial, model);
             sessionScanned.add(serial);
             scannedEntries.add(serial + "||" + model);
@@ -129,7 +129,7 @@ public class ScannerActivity extends AppCompatActivity {
             barcodeView.resume();
         });
 
-        builder.setNegativeButton("Skip Box", (dialog, which) -> {
+        builder.setNegativeButton("Skip", (dialog, which) -> {
             isDialogOpen = false;
             barcodeView.resume();
         });
@@ -138,8 +138,8 @@ public class ScannerActivity extends AppCompatActivity {
     }
 
     private void updateUI(String serial, String model) {
-        tvCount.setText("Total Scanned: " + scannedEntries.size() + " Pcs");
-        tvLastScanned.setText("Last: " + model + "\nS/N: " + serial);
+        tvCount.setText("Scanned Units: " + scannedEntries.size());
+        tvLastScanned.setText("Latest: " + model + "\nS/N: " + serial);
     }
 
     @Override
