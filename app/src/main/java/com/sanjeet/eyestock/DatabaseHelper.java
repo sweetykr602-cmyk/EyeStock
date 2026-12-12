@@ -167,14 +167,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         Cursor c = db.rawQuery("SELECT name, mobile, role, status FROM staff_users ORDER BY id ASC", null);
         while (c.moveToNext()) {
             sb.append("• ").append(c.getString(0))
-              .append(" [").append(c.getString(2)).append("]")
-              .append(" — ").append(c.getString(3));
+              .append("  [").append(c.getString(2)).append("]")
+              .append("  •  ").append(c.getString(3));
             String mob = c.getString(1);
-            if (mob != null && !mob.isEmpty()) sb.append(" (").append(mob).append(")");
+            if (mob != null && !mob.isEmpty()) sb.append("  (").append(mob).append(")");
             sb.append("\n");
         }
         c.close();
-        return sb.length() == 0 ? "Koi user nahi mila." : sb.toString();
+        return sb.length() == 0 ? "No team members registered." : sb.toString();
     }
 
     public boolean addShop(String name) {
@@ -306,7 +306,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         StringBuilder sb = new StringBuilder();
         SQLiteDatabase db = this.getReadableDatabase();
 
-        sb.append("=== BARCODE PRODUCTS (CAMERA / DVR / HDD) ===\n\n");
+        sb.append("SERIALIZED EQUIPMENT (CAMERAS / DVR / NVR / HDD)\n");
+        sb.append("--------------------------------------------------\n");
         Cursor c1 = db.rawQuery(
                 "SELECT model_name, " +
                 "COUNT(*) as total_in, " +
@@ -315,18 +316,19 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "FROM serial_items GROUP BY model_name ORDER BY model_name ASC", null);
 
         if (c1.getCount() == 0) {
-            sb.append("Abhi koi barcode stock nahi hai.\n");
+            sb.append("No serialized stock recorded.\n\n");
         } else {
             while (c1.moveToNext()) {
-                sb.append("• ").append(c1.getString(0)).append("\n")
-                  .append("   In: ").append(c1.getInt(1))
-                  .append(" | Out: ").append(c1.getInt(2))
-                  .append(" | Bacha Hua: ").append(c1.getInt(3)).append(" Pcs\n\n");
+                sb.append(c1.getString(0)).append("\n")
+                  .append("In: ").append(c1.getInt(1))
+                  .append("   |   Out: ").append(c1.getInt(2))
+                  .append("   |   In Stock: ").append(c1.getInt(3)).append(" units\n\n");
             }
         }
         c1.close();
 
-        sb.append("\n=== ACCESSORIES (BINA BARCODE WALE) ===\n\n");
+        sb.append("ACCESSORIES & CONSUMABLES\n");
+        sb.append("--------------------------------------------------\n");
         Cursor c2 = db.rawQuery(
                 "SELECT item_name, " +
                 "SUM(CASE WHEN type='IN' THEN qty ELSE 0 END) as total_in, " +
@@ -336,29 +338,37 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         while (c2.moveToNext()) {
             int in = c2.getInt(1);
             int out = c2.getInt(2);
-            sb.append("• ").append(c2.getString(0)).append("\n")
-              .append("   In: ").append(in)
-              .append(" | Out: ").append(out)
-              .append(" | Bacha Hua: ").append(in - out).append(" Pcs\n\n");
+            sb.append(c2.getString(0)).append("\n")
+              .append("In: ").append(in)
+              .append("   |   Out: ").append(out)
+              .append("   |   In Stock: ").append(in - out).append(" units\n\n");
         }
         c2.close();
 
-        sb.append("\n=== STAFF-WISE STOCK OUT SUMMARY ===\n\n");
+        sb.append("STAFF DISPATCH LOGS\n");
+        sb.append("--------------------------------------------------\n");
+        boolean hasStaffOut = false;
         Cursor c3 = db.rawQuery(
-                "SELECT COALESCE(out_by, 'Unknown'), COUNT(*) FROM serial_items WHERE status='OUT' GROUP BY out_by", null);
+                "SELECT COALESCE(out_by, 'Unassigned'), COUNT(*) FROM serial_items WHERE status='OUT' GROUP BY out_by", null);
         while (c3.moveToNext()) {
+            hasStaffOut = true;
             sb.append("• ").append(c3.getString(0))
-              .append(": ").append(c3.getInt(1)).append(" Serialized Items Out\n");
+              .append("  —  ").append(c3.getInt(1)).append(" serialized units dispatched\n");
         }
         c3.close();
 
         Cursor c4 = db.rawQuery(
-                "SELECT COALESCE(staff_name, 'Unknown'), SUM(qty) FROM bulk_items WHERE type='OUT' AND qty > 0 GROUP BY staff_name", null);
+                "SELECT COALESCE(staff_name, 'Unassigned'), SUM(qty) FROM bulk_items WHERE type='OUT' AND qty > 0 GROUP BY staff_name", null);
         while (c4.moveToNext()) {
+            hasStaffOut = true;
             sb.append("• ").append(c4.getString(0))
-              .append(": ").append(c4.getInt(1)).append(" Accessory Pcs Out\n");
+              .append("  —  ").append(c4.getInt(1)).append(" accessory units dispatched\n");
         }
         c4.close();
+
+        if (!hasStaffOut) {
+            sb.append("No dispatch entries recorded yet.\n");
+        }
 
         return sb.toString();
     }
@@ -368,22 +378,22 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         Cursor c = db.rawQuery("SELECT * FROM serial_items WHERE serial_no LIKE ?", new String[]{"%" + serial.trim() + "%"});
         if (!c.moveToFirst()) {
             c.close();
-            return "Is Serial Number ka koi record nahi mila.";
+            return "No records found matching this serial number.";
         }
         StringBuilder sb = new StringBuilder();
         do {
             sb.append("Serial No: ").append(c.getString(0)).append("\n")
-              .append("Product Model: ").append(c.getString(1)).append("\n")
-              .append("Shop (In From): ").append(c.getString(2)).append("\n")
-              .append("In Date: ").append(c.getString(3)).append("\n")
-              .append("Status: ").append(c.getString(4)).append("\n");
+              .append("Model: ").append(c.getString(1)).append("\n")
+              .append("Supplier / Shop: ").append(c.getString(2)).append("\n")
+              .append("Received Date: ").append(c.getString(3)).append("\n")
+              .append("Current Status: ").append(c.getString(4)).append("\n");
             if ("OUT".equals(c.getString(4))) {
-                sb.append("Customer: ").append(c.getString(5)).append(" (").append(c.getString(6)).append(")\n")
-                  .append("Address: ").append(c.getString(7)).append("\n")
-                  .append("Out By: ").append(c.getString(8)).append("\n")
-                  .append("Out Date: ").append(c.getString(9)).append("\n");
+                sb.append("Client: ").append(c.getString(5)).append(" (").append(c.getString(6)).append(")\n")
+                  .append("Site Address: ").append(c.getString(7)).append("\n")
+                  .append("Dispatched By: ").append(c.getString(8)).append("\n")
+                  .append("Dispatch Date: ").append(c.getString(9)).append("\n");
             }
-            sb.append("--------------------------------\n");
+            sb.append("--------------------------------------------------\n");
         } while (c.moveToNext());
         c.close();
         return sb.toString();
@@ -399,12 +409,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 new String[]{q, q});
 
         if (c.getCount() > 0) {
-            sb.append("=== SERIALIZED ITEMS ===\n\n");
+            sb.append("SERIALIZED DISPATCHES\n");
+            sb.append("--------------------------------------------------\n");
             while (c.moveToNext()) {
-                sb.append("Customer: ").append(c.getString(2)).append(" (").append(c.getString(3)).append(")\n")
+                sb.append("Client: ").append(c.getString(2)).append(" (").append(c.getString(3)).append(")\n")
                   .append("Address: ").append(c.getString(4)).append("\n")
-                  .append("Product: ").append(c.getString(1)).append(" | S/N: ").append(c.getString(0)).append("\n")
-                  .append("Out By: ").append(c.getString(5)).append(" | Date: ").append(c.getString(6)).append("\n\n");
+                  .append("Equipment: ").append(c.getString(1)).append(" | S/N: ").append(c.getString(0)).append("\n")
+                  .append("By: ").append(c.getString(5)).append(" | ").append(c.getString(6)).append("\n\n");
             }
         }
         c.close();
@@ -414,16 +425,17 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 new String[]{q, q});
 
         if (c2.getCount() > 0) {
-            sb.append("=== ACCESSORIES ===\n\n");
+            sb.append("ACCESSORY DISPATCHES\n");
+            sb.append("--------------------------------------------------\n");
             while (c2.moveToNext()) {
-                sb.append("Customer: ").append(c2.getString(2)).append(" (").append(c2.getString(3)).append(")\n")
-                  .append("Item: ").append(c2.getString(0)).append(" x ").append(c2.getInt(1)).append(" Pcs\n")
-                  .append("Out By: ").append(c2.getString(4)).append(" | Date: ").append(c2.getString(5)).append("\n\n");
+                sb.append("Client: ").append(c2.getString(2)).append(" (").append(c2.getString(3)).append(")\n")
+                  .append("Item: ").append(c2.getString(0)).append(" × ").append(c2.getInt(1)).append(" units\n")
+                  .append("By: ").append(c2.getString(4)).append(" | ").append(c2.getString(5)).append("\n\n");
             }
         }
         c2.close();
 
-        if (sb.length() == 0) return "Is customer ka koi record nahi mila.";
+        if (sb.length() == 0) return "No dispatch history found for this client.";
         return sb.toString();
     }
 }
