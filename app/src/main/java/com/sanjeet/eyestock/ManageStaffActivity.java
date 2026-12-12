@@ -32,7 +32,7 @@ public class ManageStaffActivity extends AppCompatActivity {
         currentUserRole = db.getStaffRole(activeUser);
 
         if (!"OWNER".equals(currentUserRole) && !"MANAGER".equals(currentUserRole)) {
-            Toast.makeText(this, "Sirf Owner ya Manager staff add/block kar sakte hain.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Only Owner or Manager can manage staff.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -53,7 +53,7 @@ public class ManageStaffActivity extends AppCompatActivity {
         if ("OWNER".equals(currentUserRole)) {
             roles.add("MANAGER");
         }
-        spinnerRole.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, roles));
+        spinnerRole.setAdapter(createDarkAdapter(roles));
 
         refreshUsersUI();
 
@@ -64,20 +64,20 @@ public class ManageStaffActivity extends AppCompatActivity {
             String role = spinnerRole.getSelectedItem().toString();
 
             if (name.isEmpty()) {
-                Toast.makeText(this, "Staff ka naam likhein", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Enter staff name.", Toast.LENGTH_SHORT).show();
                 return;
             }
             if (pin.isEmpty()) pin = "1234";
 
             boolean added = db.addStaffMember(name, mob, pin, role);
             if (added) {
-                Toast.makeText(this, name + " (" + role + ") add ho gaya!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, name + " (" + role + ") added.", Toast.LENGTH_SHORT).show();
                 etName.setText("");
                 etMobile.setText("");
                 etPin.setText("");
                 refreshUsersUI();
             } else {
-                Toast.makeText(this, "Ye naam pehle se maujood hai", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "User already exists.", Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -85,11 +85,11 @@ public class ManageStaffActivity extends AppCompatActivity {
             if (spinnerTargetUser.getSelectedItem() == null) return;
             String target = spinnerTargetUser.getSelectedItem().toString();
             if ("OWNER".equals(db.getStaffRole(target))) {
-                Toast.makeText(this, "Owner ko block nahi kiya ja sakta!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Owner account cannot be blocked.", Toast.LENGTH_SHORT).show();
                 return;
             }
             db.setStaffStatus(target, "BLOCKED");
-            Toast.makeText(this, target + " BLOCK ho gaya. App kholne par Delete App screen dikhegi.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, target + " blocked.", Toast.LENGTH_LONG).show();
             refreshUsersUI();
         });
 
@@ -97,14 +97,20 @@ public class ManageStaffActivity extends AppCompatActivity {
             if (spinnerTargetUser.getSelectedItem() == null) return;
             String target = spinnerTargetUser.getSelectedItem().toString();
             db.setStaffStatus(target, "ACTIVE");
-            Toast.makeText(this, target + " UNBLOCK (ACTIVE) ho gaya!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, target + " unblocked.", Toast.LENGTH_SHORT).show();
             refreshUsersUI();
         });
+    }
+
+    private ArrayAdapter<String> createDarkAdapter(List<String> items) {
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.spinner_item_dark, items);
+        adapter.setDropDownViewResource(R.layout.spinner_dropdown_dark);
+        return adapter;
     }
 
     private void refreshUsersUI() {
         tvStaffList.setText(db.getStaffListFormatted());
         List<String> users = db.getAllStaffNames();
-        spinnerTargetUser.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, users));
+        spinnerTargetUser.setAdapter(createDarkAdapter(users));
     }
 }
