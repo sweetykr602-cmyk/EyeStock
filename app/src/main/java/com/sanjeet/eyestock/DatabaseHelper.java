@@ -15,7 +15,7 @@ import java.util.Locale;
 public class DatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "eyestock.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     public static final String OWNER_NAME = "Sanjeet";
     public static final String OWNER_MOBILE = "9641709828";
@@ -28,52 +28,66 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE)");
         db.execSQL("CREATE TABLE prefix_models (prefix TEXT PRIMARY KEY, model_name TEXT)");
+        db.execSQL("CREATE TABLE bulk_catalog (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE)");
+
+        db.execSQL("CREATE TABLE staff_users (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "name TEXT UNIQUE, " +
+                "mobile TEXT, " +
+                "pin TEXT, " +
+                "role TEXT, " + // OWNER, MANAGER, STAFF
+                "status TEXT)"); // ACTIVE, BLOCKED
+
         db.execSQL("CREATE TABLE serial_items (" +
                 "serial_no TEXT PRIMARY KEY, " +
                 "model_name TEXT, " +
                 "shop_name TEXT, " +
                 "in_date TEXT, " +
-                "status TEXT, " +
+                "status TEXT, " + // IN_STOCK, OUT
                 "customer_name TEXT, " +
                 "customer_mobile TEXT, " +
                 "customer_address TEXT, " +
+                "out_by TEXT, " +
                 "out_date TEXT)");
 
         db.execSQL("CREATE TABLE bulk_items (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "item_name TEXT, " +
-                "type TEXT, " + // IN or OUT
+                "type TEXT, " + // IN, OUT
                 "qty INTEGER, " +
                 "party_name TEXT, " +
                 "party_mobile TEXT, " +
                 "party_address TEXT, " +
+                "staff_name TEXT, " +
                 "date TEXT)");
 
-        // Default common non-barcode items
-        String today = getCurrentDate();
-        insertInitialBulkZero(db, "BNC Connector", today);
-        insertInitialBulkZero(db, "DC Pin", today);
-        insertInitialBulkZero(db, "12V 2A Adapter", today);
-        insertInitialBulkZero(db, "USB Mouse", today);
-        insertInitialBulkZero(db, "HDMI Cable", today);
-        insertInitialBulkZero(db, "Power Cable", today);
-        insertInitialBulkZero(db, "DVR Battery (CMOS)", today);
-    }
+        // Default Owner account
+        ContentValues owner = new ContentValues();
+        owner.put("name", OWNER_NAME);
+        owner.put("mobile", OWNER_MOBILE);
+        owner.put("pin", "1234");
+        owner.put("role", "OWNER");
+        owner.put("status", "ACTIVE");
+        db.insert("staff_users", null, owner);
 
-    private void insertInitialBulkZero(SQLiteDatabase db, String name, String date) {
-        ContentValues cv = new ContentValues();
-        cv.put("item_name", name);
-        cv.put("type", "IN");
-        cv.put("qty", 0);
-        cv.put("party_name", "Opening");
-        cv.put("date", date);
-        db.insert("bulk_items", null, cv);
+        // Default non-barcode items
+        String[] defaults = {
+                "BNC Connector", "DC Pin", "12V 2A Adapter",
+                "USB Mouse", "HDMI Cable", "Power Cable", "DVR Battery (CMOS)"
+        };
+        for (String item : defaults) {
+            ContentValues cv = new ContentValues();
+            cv.put("name", item);
+            db.insert("bulk_catalog", null, cv);
+        }
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         db.execSQL("DROP TABLE IF EXISTS shops");
         db.execSQL("DROP TABLE IF EXISTS prefix_models");
+        db.execSQL("DROP TABLE IF EXISTS bulk_catalog");
+        db.execSQL("DROP TABLE IF EXISTS staff_users");
         db.execSQL("DROP TABLE IF EXISTS serial_items");
         db.execSQL("DROP TABLE IF EXISTS bulk_items");
         onCreate(db);
@@ -81,6 +95,89 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public static String getCurrentDate() {
         return new SimpleDateFormat("dd-MM-yyyy hh:mm a", Locale.getDefault()).format(new Date());
+    }
+
+    // --- STAFF & ROLE MANAGEMENT ---
+    public boolean addStaffMember(String name, String mobile, String pin, String role) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("name", name.trim());
+        cv.put("mobile", mobile.trim());
+        cv.put("pin", pin.trim());
+        cv.put("role", role.trim().toUpperCase()); // MANAGER or STAFF
+        cv.put("status", "ACTIVE");
+        long res = db.insertWithOnConflict("staff_users", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+        return res != -1;
+    }
+
+    public void setStaffStatus(String name, String status) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("status", status); // ACTIVE or BLOCKED
+        db.update("staff_users", cv, "name = ? AND role != 'OWNER'", new String[]{name});
+    }
+
+    public String getStaffStatus(String name) {
+        if (name == null || name.trim().isEmpty()) return "ACTIVE";
+        SQLiteDatabase db = this.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT status FROM staff_users WHERE name = ?", new String[]{name.trim()});
+        String st = "ACTIVE";
+        if (c.moveToFirst()) {
+            st = c.getString(0);
+        }
+        c.close();
+        return st;
+    }
+
+    public String getStaffRole(String name) {
+        if (name == null || name.trim().isEmpty()) return "STAFF";
+        SQLiteDatabase db = this.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT role FROM staff_users WHERE name = ?", new String[]{name.trim()});
+        String role = "STAFF";
+        if (c.moveToFirst()) {
+            role = c.getString(0);
+        }
+        c.close();
+        return role;
+    }
+
+    public boolean verifyStaffPin(String name, String pin) {
+        SQLiteDatabase db = this.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT pin FROM staff_users WHERE name = ?", new String[]{name.trim()});
+        boolean ok = false;
+        if (c.moveToFirst()) {
+            String savedPin = c.getString(0);
+            ok = savedPin == null || savedPin.isEmpty() || savedPin.equals(pin.trim());
+        }
+        c.close();
+        return ok;
+    }
+
+    public List<String> getAllStaffNames() {
+        List<String> list = new ArrayList<>();
+        SQLiteDatabase db = this.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT name, role, status FROM staff_users ORDER BY id ASC", null);
+        while (c.moveToNext()) {
+            list.add(c.getString(0));
+        }
+        c.close();
+        return list;
+    }
+
+    public String getStaffListFormatted() {
+        StringBuilder sb = new StringBuilder();
+        SQLiteDatabase db = this.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT name, mobile, role, status FROM staff_users ORDER BY id ASC", null);
+        while (c.moveToNext()) {
+            sb.append("• ").append(c.getString(0))
+              .append(" [").append(c.getString(2)).append("]")
+              .append(" — ").append(c.getString(3));
+            String mob = c.getString(1);
+            if (mob != null && !mob.isEmpty()) sb.append(" (").append(mob).append(")");
+            sb.append("\n");
+        }
+        c.close();
+        return sb.length() == 0 ? "Koi user nahi mila." : sb.toString();
     }
 
     // --- SHOPS ---
@@ -103,7 +200,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return list;
     }
 
-    // --- AUTO MODEL DETECTION (PER-BOX PREFIX MEMORY) ---
+    // --- AUTO MODEL DETECTION ---
     public String extractPrefix(String serial) {
         String clean = serial.trim().toUpperCase();
         if (clean.length() >= 5) return clean.substring(0, 5);
@@ -166,19 +263,39 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return model;
     }
 
-    public void markSerialStockOut(String serial, String custName, String custMobile, String custAddress) {
+    public void markSerialStockOut(String serial, String custName, String custMobile, String custAddress, String staffName) {
         SQLiteDatabase db = this.getWritableDatabase();
         ContentValues cv = new ContentValues();
         cv.put("status", "OUT");
         cv.put("customer_name", custName.trim());
         cv.put("customer_mobile", custMobile.trim());
         cv.put("customer_address", custAddress.trim());
+        cv.put("out_by", staffName);
         cv.put("out_date", getCurrentDate());
         db.update("serial_items", cv, "serial_no = ?", new String[]{serial.trim()});
     }
 
     // --- BULK / NON-BARCODE ITEMS ---
-    public void addBulkEntry(String itemName, String type, int qty, String party, String mobile, String address) {
+    public void addBulkCatalogItem(String name) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("name", name.trim());
+        db.insertWithOnConflict("bulk_catalog", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    public List<String> getAllBulkItemNames() {
+        List<String> list = new ArrayList<>();
+        SQLiteDatabase db = this.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT name FROM bulk_catalog ORDER BY name ASC", null);
+        while (c.moveToNext()) {
+            list.add(c.getString(0));
+        }
+        c.close();
+        return list;
+    }
+
+    public void addBulkEntry(String itemName, String type, int qty, String party, String mobile, String address, String staffName) {
+        addBulkCatalogItem(itemName);
         SQLiteDatabase db = this.getWritableDatabase();
         ContentValues cv = new ContentValues();
         cv.put("item_name", itemName.trim());
@@ -187,22 +304,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         cv.put("party_name", party);
         cv.put("party_mobile", mobile);
         cv.put("party_address", address);
+        cv.put("staff_name", staffName);
         cv.put("date", getCurrentDate());
         db.insert("bulk_items", null, cv);
     }
 
-    public List<String> getAllBulkItemNames() {
-        List<String> list = new ArrayList<>();
-        SQLiteDatabase db = this.getReadableDatabase();
-        Cursor c = db.rawQuery("SELECT DISTINCT item_name FROM bulk_items ORDER BY item_name ASC", null);
-        while (c.moveToNext()) {
-            list.add(c.getString(0));
-        }
-        c.close();
-        return list;
-    }
-
-    // --- STORE SUMMARY ---
+    // --- STORE & STAFF-WISE OUT SUMMARY ---
     public String getFullStoreReport() {
         StringBuilder sb = new StringBuilder();
         SQLiteDatabase db = this.getReadableDatabase();
@@ -219,14 +326,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             sb.append("Abhi koi barcode stock nahi hai.\n");
         } else {
             while (c1.moveToNext()) {
-                String model = c1.getString(0);
-                int in = c1.getInt(1);
-                int out = c1.getInt(2);
-                int avail = c1.getInt(3);
-                sb.append("• ").append(model).append("\n")
-                  .append("   Total In: ").append(in)
-                  .append(" | Out: ").append(out)
-                  .append(" | Bacha Hua: ").append(avail).append(" Pcs\n\n");
+                sb.append("• ").append(c1.getString(0)).append("\n")
+                  .append("   In: ").append(c1.getInt(1))
+                  .append(" | Out: ").append(c1.getInt(2))
+                  .append(" | Bacha Hua: ").append(c1.getInt(3)).append(" Pcs\n\n");
             }
         }
         c1.close();
@@ -239,20 +342,36 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "FROM bulk_items GROUP BY item_name ORDER BY item_name ASC", null);
 
         while (c2.moveToNext()) {
-            String item = c2.getString(0);
             int in = c2.getInt(1);
             int out = c2.getInt(2);
-            int avail = in - out;
-            sb.append("• ").append(item).append("\n")
-              .append("   Total In: ").append(in)
+            sb.append("• ").append(c2.getString(0)).append("\n")
+              .append("   In: ").append(in)
               .append(" | Out: ").append(out)
-              .append(" | Bacha Hua: ").append(avail).append(" Pcs\n\n");
+              .append(" | Bacha Hua: ").append(in - out).append(" Pcs\n\n");
         }
         c2.close();
+
+        sb.append("\n=== STAFF-WISE STOCK OUT SUMMARY ===\n\n");
+        Cursor c3 = db.rawQuery(
+                "SELECT COALESCE(out_by, 'Unknown'), COUNT(*) FROM serial_items WHERE status='OUT' GROUP BY out_by", null);
+        while (c3.moveToNext()) {
+            sb.append("• ").append(c3.getString(0))
+              .append(": ").append(c3.getInt(1)).append(" Serialized Items Out\n");
+        }
+        c3.close();
+
+        Cursor c4 = db.rawQuery(
+                "SELECT COALESCE(staff_name, 'Unknown'), SUM(qty) FROM bulk_items WHERE type='OUT' AND qty > 0 GROUP BY staff_name", null);
+        while (c4.moveToNext()) {
+            sb.append("• ").append(c4.getString(0))
+              .append(": ").append(c4.getInt(1)).append(" Accessory Pcs Out\n");
+        }
+        c4.close();
+
         return sb.toString();
     }
 
-    // --- SEARCH BY SERIAL NUMBER ---
+    // --- SEARCH ---
     public String searchBySerial(String serial) {
         SQLiteDatabase db = this.getReadableDatabase();
         Cursor c = db.rawQuery("SELECT * FROM serial_items WHERE serial_no LIKE ?", new String[]{"%" + serial.trim() + "%"});
@@ -270,7 +389,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             if ("OUT".equals(c.getString(4))) {
                 sb.append("Customer: ").append(c.getString(5)).append(" (").append(c.getString(6)).append(")\n")
                   .append("Address: ").append(c.getString(7)).append("\n")
-                  .append("Out Date: ").append(c.getString(8)).append("\n");
+                  .append("Out By: ").append(c.getString(8)).append("\n")
+                  .append("Out Date: ").append(c.getString(9)).append("\n");
             }
             sb.append("--------------------------------\n");
         } while (c.moveToNext());
@@ -278,13 +398,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return sb.toString();
     }
 
-    // --- SEARCH BY CUSTOMER NAME / MOBILE ---
     public String searchByCustomer(String query) {
         SQLiteDatabase db = this.getReadableDatabase();
         String q = "%" + query.trim() + "%";
         StringBuilder sb = new StringBuilder();
 
-        Cursor c = db.rawQuery("SELECT serial_no, model_name, customer_name, customer_mobile, customer_address, out_date " +
+        Cursor c = db.rawQuery("SELECT serial_no, model_name, customer_name, customer_mobile, customer_address, out_by, out_date " +
                 "FROM serial_items WHERE status='OUT' AND (customer_name LIKE ? OR customer_mobile LIKE ?) ORDER BY out_date DESC",
                 new String[]{q, q});
 
@@ -293,15 +412,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             while (c.moveToNext()) {
                 sb.append("Customer: ").append(c.getString(2)).append(" (").append(c.getString(3)).append(")\n")
                   .append("Address: ").append(c.getString(4)).append("\n")
-                  .append("Product: ").append(c.getString(1)).append("\n")
-                  .append("Serial No: ").append(c.getString(0)).append("\n")
-                  .append("Date: ").append(c.getString(5)).append("\n\n");
+                  .append("Product: ").append(c.getString(1)).append(" | S/N: ").append(c.getString(0)).append("\n")
+                  .append("Out By: ").append(c.getString(5)).append(" | Date: ").append(c.getString(6)).append("\n\n");
             }
         }
         c.close();
 
-        Cursor c2 = db.rawQuery("SELECT item_name, qty, party_name, party_mobile, date " +
-                "FROM bulk_items WHERE type='OUT' AND (party_name LIKE ? OR party_mobile LIKE ?) ORDER BY date DESC",
+        Cursor c2 = db.rawQuery("SELECT item_name, qty, party_name, party_mobile, staff_name, date " +
+                "FROM bulk_items WHERE type='OUT' AND qty > 0 AND (party_name LIKE ? OR party_mobile LIKE ?) ORDER BY date DESC",
                 new String[]{q, q});
 
         if (c2.getCount() > 0) {
@@ -309,7 +427,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             while (c2.moveToNext()) {
                 sb.append("Customer: ").append(c2.getString(2)).append(" (").append(c2.getString(3)).append(")\n")
                   .append("Item: ").append(c2.getString(0)).append(" x ").append(c2.getInt(1)).append(" Pcs\n")
-                  .append("Date: ").append(c2.getString(4)).append("\n\n");
+                  .append("Out By: ").append(c2.getString(4)).append(" | Date: ").append(c2.getString(5)).append("\n\n");
             }
         }
         c2.close();
