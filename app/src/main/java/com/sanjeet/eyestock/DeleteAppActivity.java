@@ -18,9 +18,9 @@ public class DeleteAppActivity extends AppCompatActivity {
         TextView tvMsg = findViewById(R.id.tvBlockedMsg);
         Button btnUninstall = findViewById(R.id.btnUninstallApp);
 
-        tvMsg.setText("ACCESS REVOKED — DELETE APP\n\n" +
-                "Aapka account block kar diya gaya hai. Kripya is app ko phone se delete / uninstall kar dein.\n\n" +
-                "Contact: " + DatabaseHelper.OWNER_NAME + " (" + DatabaseHelper.OWNER_MOBILE + ")");
+        tvMsg.setText("ACCESS REVOKED — DELETE APPLICATION\n\n" +
+                "Your operator access has been revoked. Please uninstall this application from your device.\n\n" +
+                "Administrator: " + DatabaseHelper.OWNER_NAME + " (" + DatabaseHelper.OWNER_MOBILE + ")");
 
         btnUninstall.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_DELETE);
